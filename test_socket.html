@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Socket.IO测试页面</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        .log {
+            background-color: #f9f9f9;
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+            height: 300px;
+            overflow-y: scroll;
+            font-family: monospace;
+            font-size: 14px;
+        }
+        .log-entry {
+            margin: 5px 0;
+            padding: 5px;
+            border-bottom: 1px solid #eee;
+        }
+        .success {
+            color: green;
+        }
+        .error {
+            color: red;
+        }
+        .info {
+            color: blue;
+        }
+        .ai { color: purple; }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Socket.IO连接测试</h1>
+        <div class="log" id="log"></div>
+        <button onclick="connectSocket()">连接Socket.IO</button>
+        <button onclick="sendMessage()">发送测试消息</button>
+        <button onclick="disconnectSocket()">断开连接</button>
+    </div>
+
+    <!-- 引入Socket.IO客户端库 -->
+    <script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
+    
+    <script>
+        let socket;
+        
+        // 日志记录函数
+        function log(message, type = 'info') {
+            const logDiv = document.getElementById('log');
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${type}`;
+            entry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            logDiv.appendChild(entry);
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+        
+        // 连接Socket.IO
+        function connectSocket() {
+            log('正在连接Socket.IO...');
+            
+            // 创建Socket.IO客户端，只使用轮询方式
+            socket = io('http://127.0.0.1:12345', {
+                transports: ['polling'],
+                upgrade: false,
+                timeout: 30000,
+                reconnection: true,
+                reconnectionAttempts: 5,
+                reconnectionDelay: 1000
+            });
+            
+            // 连接成功
+            socket.on('connect', () => {
+                log('✅ Socket.IO连接成功！', 'success');
+                log(`连接ID: ${socket.id}`);
+                
+                // 模拟用户登录
+                socket.emit('login', { username: 'TestUser' });
+            });
+            
+            // 接收普通消息
+            socket.on('message', (data) => {
+                log(`📥 收到消息: ${JSON.stringify(data)}`);
+            });
+            
+            // AI回复开始
+            socket.on('ai_response_start', () => {
+                log('🤖 AI回复开始...', 'ai');
+            });
+            
+            // AI回复内容
+            socket.on('ai_response_chunk', (data) => {
+                const logDiv = document.getElementById('log');
+                let lastEntry = logDiv.lastElementChild;
+                
+                // 如果最后一条日志是AI回复，则追加内容
+                if (lastEntry && lastEntry.classList.contains('ai')) {
+                    lastEntry.textContent += data.content;
+                } else {
+                    // 否则创建新的AI回复日志
+                    const entry = document.createElement('div');
+                    entry.className = 'log-entry ai';
+                    entry.textContent = `[${new Date().toLocaleTimeString()}] 🤖 ${data.content}`;
+                    logDiv.appendChild(entry);
+                }
+                logDiv.scrollTop = logDiv.scrollHeight;
+            });
+            
+            // AI回复结束
+            socket.on('ai_response_end', () => {
+                log('✅ AI回复结束', 'ai');
+            });
+            
+            // 用户列表更新
+            socket.on('update_user_list', (users) => {
+                log(`👥 用户列表更新: ${JSON.stringify(users)}`);
+            });
+            
+            // 连接错误
+            socket.on('connect_error', (error) => {
+                log(`❌ Socket.IO连接错误: ${error.message}`, 'error');
+            });
+            
+            // 断开连接
+            socket.on('disconnect', () => {
+                log('👋 Socket.IO连接已断开', 'info');
+            });
+        }
+        
+        // 发送测试消息
+        function sendMessage() {
+            if (!socket || !socket.connected) {
+                log('请先连接Socket.IO！', 'error');
+                return;
+            }
+            
+            const message = '@成小理 你好，这是一个测试消息，用于测试AI回复功能。';
+            log(`📤 发送消息: ${message}`);
+            socket.emit('message', { content: message });
+        }
+        
+        // 断开连接
+        function disconnectSocket() {
+            if (socket) {
+                socket.disconnect();
+                log('正在断开连接...');
+            }
+        }
+        
+        // 页面加载时自动连接
+        window.onload = connectSocket;
+    </script>
+</body>
+</html>
